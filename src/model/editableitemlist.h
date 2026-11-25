@@ -58,6 +58,7 @@ public:
     inline void pushBackItem(EditableItem* item) {
         insertItem(item, size());
     }
+    void removeItem(EditableItem* item);
     void removeItem(int row);
     void clear();
 
@@ -80,6 +81,8 @@ public:
     EditableItemListModel* getViewModel();
 
 protected:
+
+    static int metaTypeRegistration;
 
     EditableItemListModel* _model;
     QVector<EditableItem*> _items;

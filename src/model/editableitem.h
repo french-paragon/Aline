@@ -3,7 +3,7 @@
 
 /*This file is part of the project Aline
 
-Copyright (C) 2022-2025 Paragon <french.paragon@gmail.com>
+Copyright (C) 2022-2026 Paragon <french.paragon@gmail.com>
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU Lesser General Public
@@ -30,6 +30,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 namespace Aline {
 
 class EditableItemManager;
+class EditableItemList;
 
 class ALINE_EXPORT EditableItem : public QObject
 {
@@ -410,6 +411,23 @@ protected:
      * items are not left in an invalid state.
      */
     void setReferentItemList(QList<QString> const& referentItems);
+
+    /*!
+     * \brief setEditableItemListUnsorted set a target list to match an old list, without conserving the order
+     * \param newList the list the target should be set to
+     * \param target the target list
+     * \return true if anything changed, false otherwise.
+     *
+     * This function only remove the items not present in the new list, and add the new ones to the target
+     * so that existing item are not notified as being removed and added back in any model associated to the list.
+     *
+     * The drawback is that the order of the items is not garanteed to stay the same.
+     *
+     * The function assume that the items in the list are subitems of the current item,
+     * removed items will be removed from the item, and new items will be added accordingly.
+     */
+    bool setEditableItemListUnsorted(EditableItemList const& newList,
+                                     EditableItemList & target);
 
 	QString _ref;
 

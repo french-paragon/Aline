@@ -24,6 +24,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 namespace Aline {
 
+int EditableItemList::metaTypeRegistration = qRegisterMetaType<Aline::EditableItemList>();
+
 EditableItemList::EditableItemList() :
     _model(nullptr)
 {
@@ -89,6 +91,13 @@ void EditableItemList::insertItem(EditableItem* item, int row) {
         _model->itemAdded(row);
     }
 
+}
+void EditableItemList::removeItem(EditableItem* item) {
+    for (int i = _items.size()-1; i >= 0; i--) {
+        if (_items[i] == item) {
+            removeItem(i);
+        }
+    }
 }
 void EditableItemList::removeItem(int row) {
 

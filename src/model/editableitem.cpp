@@ -471,6 +471,59 @@ void EditableItem::setReferentItemList(QList<QString> const& referentItems) {
     }
 }
 
+
+bool EditableItem::setEditableItemListUnsorted(EditableItemList const& newList,
+                                               EditableItemList & target) {
+
+    QSet<EditableItem*> present;
+    QSet<EditableItem*> proposed;
+    QSet<EditableItem*> toAdd;
+    QSet<EditableItem*> toRemove;
+
+    for (int i = 0; i < target.size(); i++) {
+        present.insert(target[i]);
+    }
+
+    for (int i = 0; i < newList.size(); i++) {
+        proposed.insert(newList[i]);
+    }
+
+    for (int i = 0; i < target.size(); i++) {
+        if (!proposed.contains(target[i])) {
+            toRemove.insert(target[i]);
+        }
+    }
+
+    for (int i = 0; i < newList.size(); i++) {
+        if (!present.contains(newList[i])) {
+            toAdd.insert(newList[i]);
+        }
+    }
+
+    if (toAdd.isEmpty() and toRemove.isEmpty()) {
+        return false;
+    }
+
+    for (int i = 0; i < target.size(); i++) {
+        if (!toRemove.contains(target[i])) {
+            continue;
+        }
+        removeSubItemRef(target[i]);
+    }
+
+    for (EditableItem* item : toRemove) {
+        removeSubItemRef(item);
+        target.removeItem(item);
+    }
+
+    for (EditableItem* item : toAdd) {
+        insertSubItem(item);
+        target.pushBackItem(item);
+    }
+
+    return true;
+}
+
 QString EditableItem::makeSubItemRefUniq(QString const& subItemRef) const {
 
 	if (!_usedRef.contains(subItemRef)) {
