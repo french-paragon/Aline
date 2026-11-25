@@ -3,6 +3,9 @@ project(Aline)
 
 include(CMakePackageConfigHelpers)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 #some global variables
 
 include(GNUInstallDirs)
@@ -40,6 +43,9 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOMOC ON)
 SET(CMAKE_AUTOUIC ON)
 SET(CMAKE_AUTORCC ON)
+
+#libdatainterface
+find_package(datamodelinterface REQUIRED)
 
 add_subdirectory(src)
 add_subdirectory(tests)

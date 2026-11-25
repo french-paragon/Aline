@@ -74,8 +74,7 @@ list(APPEND LIB_SRC
 
 set(CMAKE_DEBUG_POSTFIX d)
 
-add_library(${PROJECT_NAME} ${LIB_SRC}
-    model/editableitemlist.h model/editableitemlist.cpp)
+add_library(${PROJECT_NAME} SHARED ${LIB_SRC})
 #set_target_properties( ${PROJECT_NAME}
 #	PROPERTIES
 #	ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
@@ -90,6 +89,8 @@ target_link_libraries(${PROJECT_NAME} Qt5::Widgets)
 target_link_libraries(${PROJECT_NAME} Qt5::Gui)
 target_link_libraries(${PROJECT_NAME} Qt5::Qml)
 target_link_libraries(${PROJECT_NAME} Qt5::QuickWidgets)
+
+target_link_libraries(${PROJECT_NAME} datamodelinterface::datamodelinterface)
 
 target_include_directories(
 	${PROJECT_NAME}
@@ -118,7 +119,9 @@ list(APPEND LIB_TEST_SRC
             tests/dummyeditableitem.h
             tests/dummyeditableitem.cpp
             tests/referingeditableitem.h
-            tests/referingeditableitem.cpp)
+            tests/referingeditableitem.cpp
+            tests/datatransferttestitems.h
+            tests/datatransferttestitems.cpp)
 
 set(CMAKE_DEBUG_POSTFIX d)
 

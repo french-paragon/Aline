@@ -27,6 +27,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <array>
 
+#include <DataModelInterface/property.h>
+
 namespace Aline {
 
 class EditableItemManager;
@@ -147,12 +149,31 @@ public:
 	 */
 	explicit EditableItem(QString ref, EditableItem *parent = nullptr);
 
+    virtual ~EditableItem();
+
 	Q_PROPERTY(QString ref READ getRef WRITE changeRef NOTIFY refChanged)
 	Q_PROPERTY(QString parentRef MEMBER _p_ref NOTIFY parentChanged)
 	Q_PROPERTY(QString type_id READ getTypeId CONSTANT)
-	Q_PROPERTY(QStringList labels READ getLabels WRITE setLabels)
+    Q_PROPERTY(QStringList labels READ getLabels WRITE setLabels NOTIFY labelsChanged)
 
 	Q_PROPERTY(Aline::EditableItemManager* manager READ getManager CONSTANT STORED false)
+
+    /*!
+     * \brief getPropertySet get the property set associated with the item, used for standard data manipulation (e.g. undo/redo, proxy modification, network sync
+     * \return a property set connected to the item
+     *
+     * In general, it is not assumed that properties can be added/removed from the set without invalidating it,
+     * albeit some editable items might support adding properties
+     *
+     * Default function build its model from the properties defined in the meta object, supporting basic scalar types (string, numbers, bool),
+     * as well as basic collections (QStringList), and subobjects (either as EditableItem* properties or EditableItemList properties).
+     *
+     * The default way to deal with EditableItemList properties, is to copy the list and track all changes across the whole list everytime the change signal is emmited,
+     * this is not the most efficient way to proceed so for items which are expected to manage more than a few subitems in their lifetime, creating a custom property set builder is recommanded.
+     *
+     * In case the EditableItem is more complex, then this function has to be re-implemented in the edtiable item subclass.
+     */
+    virtual DataModelInterface::PropertySet* getPropertySet();
 
 	/*!
 	 * \brief getTypeId allow to get info on the type of the editable item.
@@ -349,6 +370,8 @@ Q_SIGNALS:
 	void labelAdded(QString const& label);
 	void labelRemoved(QString const& label);
 
+    void labelsChanged();
+
 public Q_SLOTS:
 
 	virtual void suppress();
@@ -451,6 +474,8 @@ private:
 
 	EditableItemManager* _manager;
 	EditableItem* _parentItem;
+
+    DataModelInterface::PropertySet* _property_set;
 
 	QStringList _labels;
 

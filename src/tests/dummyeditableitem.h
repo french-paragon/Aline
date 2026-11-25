@@ -38,8 +38,8 @@ public:
 
 	static const char* TypeId;
 
-	explicit DummyEditableItem(QString ref, EditableItemManager *parent = nullptr);
-	explicit DummyEditableItem(QString ref, EditableItem *parent = nullptr);
+    explicit DummyEditableItem(QString ref, EditableItemManager *parent = nullptr);
+    explicit DummyEditableItem(QString ref, EditableItem *parent = nullptr);
 
 	virtual QString getTypeId() const override;
 	virtual QString getTypeName() const override;

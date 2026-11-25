@@ -184,7 +184,7 @@ void Aline::JsonUtils::extractItemData(Aline::EditableItem* item,
 						continue;
 					}
 				}
-			}
+            }
 
 		}
 

@@ -30,7 +30,7 @@ DummyEditableItem::DummyEditableItem(QString ref, EditableItemManager *parent) :
 }
 
 DummyEditableItem::DummyEditableItem(QString ref, EditableItem *parent) :
-	EditableItem(ref, parent)
+    EditableItem(ref, parent)
 {
 
 }
