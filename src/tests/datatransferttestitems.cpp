@@ -6,7 +6,9 @@ namespace Tests {
 DataTransfertTestSubItem::DataTransfertTestSubItem(QString ref, DataTransfertTestItem *parent) :
     EditableItem(ref, parent),
     _float_prop(0.0),
-    _str_prop("")
+    _str_prop(""),
+    _enum_prop(TestEnum::Fizz),
+    _date_prop(QDate(1970, 01, 01))
 {
 
 }
@@ -33,6 +35,18 @@ bool DataTransfertTestSubItem::checkItemsAreEquivalent(DataTransfertTestSubItem*
     }
 
     if (other->_str_prop != _str_prop) {
+        return false;
+    }
+
+    if (other->_date_prop != _date_prop) {
+        return false;
+    }
+
+    if (other->_enum_prop != _enum_prop) {
+        return false;
+    }
+
+    if (other->_map_prop != _map_prop) {
         return false;
     }
 
@@ -64,6 +78,80 @@ void DataTransfertTestSubItem::setStr_prop(const QString &newStr_prop)
         return;
     _str_prop = newStr_prop;
     Q_EMIT str_propChanged();
+}
+
+DataTransfertTestSubItem::TestEnum DataTransfertTestSubItem::enum_prop() const
+{
+    return _enum_prop;
+}
+
+void DataTransfertTestSubItem::setEnum_prop(const TestEnum &newEnum_prop)
+{
+    if (_enum_prop == newEnum_prop)
+        return;
+    _enum_prop = newEnum_prop;
+    Q_EMIT enum_propChanged();
+}
+
+QDate DataTransfertTestSubItem::date_prop() const
+{
+    return _date_prop;
+}
+
+void DataTransfertTestSubItem::setDate_prop(const QDate &newDate_prop)
+{
+    if (_date_prop == newDate_prop)
+        return;
+    _date_prop = newDate_prop;
+    Q_EMIT date_propChanged();
+}
+
+QVariantMap DataTransfertTestSubItem::map_prop() const {
+    QVariantMap ret;
+    QStringList keys = _map_prop.keys();
+
+    for (QString const& key : keys) {
+        ret[key] = _map_prop[key];
+    }
+    return ret;
+}
+void DataTransfertTestSubItem::setMap_prop(QVariantMap const& newMap_prop) {
+    QMap<QString, QString> val;
+    QStringList keys = newMap_prop.keys();
+
+    for (QString const& key : keys) {
+        val[key] = newMap_prop[key].toString();
+    }
+
+    if (val == _map_prop) {
+        return;
+    }
+
+    _map_prop = val;
+    Q_EMIT map_propChanged();
+}
+
+QMap<QString, QString> DataTransfertTestSubItem::mappedItems() const {
+    return _map_prop;
+}
+void DataTransfertTestSubItem::setMapItem(QString key, QString item) {
+    if (_map_prop.contains(key)) {
+        if (_map_prop[key] == item) {
+            return;
+        }
+    }
+
+    _map_prop[key] = item;
+    Q_EMIT map_propChanged();
+
+}
+void DataTransfertTestSubItem::clearMapItem(QString key) {
+    if (!_map_prop.contains(key)) {
+        return;
+    }
+
+    _map_prop.remove(key);
+    Q_EMIT map_propChanged();
 }
 
 DataTransfertTestItem::DataTransfertTestItem(QString ref, EditableItemManager *parent) :

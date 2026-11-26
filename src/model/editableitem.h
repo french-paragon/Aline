@@ -452,6 +452,24 @@ protected:
     bool setEditableItemListUnsorted(EditableItemList const& newList,
                                      EditableItemList & target);
 
+    /*!
+     * \brief connectGenericQPropertyToPropertySet generic function to connect a property of the item to a
+     * \param srcItem the item to sync with the properties set
+     * \param propDescr the metaproperty describing the property
+     * \param propSet the properties set to sync with the item
+     * \return true if no error has been detected, false otherwise
+     *
+     * This methods tries to be as generic as possible, but will do some simplifications:
+     * QStringLists are encoded to a single string
+     * EditableItemLists are set as a block, as the QMetaProperty contains no informations about how to add/delete individual items.
+     * The ordering of EditableItemLists is not garanteed to be sync/conserved, as they are represented as PropertySets.
+     * QVariantMaps properties are assumed to have all their parameters be strings.
+     * ...
+     *
+     * Use this function carefully for complex models,
+     */
+    static bool connectGenericQPropertyToPropertySet(Aline::EditableItem* srcItem, QMetaProperty const& propDescr, DataModelInterface::PropertySet* propSet);
+
 	QString _ref;
 
 	QString _p_ref;

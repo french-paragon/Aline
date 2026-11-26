@@ -30,6 +30,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 #include <QMetaObject>
 #include <QMetaProperty>
 #include <QRegularExpression>
+#include <QDate>
+#include <QDateTime>
 
 namespace Aline {
 
@@ -677,6 +679,255 @@ void extendPropertySetWithScalarQProperty<QStringList>(QMetaProperty const& meta
     propertySet->addBlock(keyName, prop);
 }
 
+template<>
+void extendPropertySetWithScalarQProperty<QVariantMap>(QMetaProperty const& meta_prop,
+                                                       EditableItem* item,
+                                                       std::string const& keyName,
+                                                       DataModelInterface::PropertySet* propertySet) {
+
+    DataModelInterface::PropertySet* prop = new DataModelInterface::PropertySet(propertySet);
+
+    prop->connectPropertyInsertWatcher([meta_prop, item] (DataModelInterface::PropertySet::Url const& url,
+                                                         DataModelInterface::DataStructureBlock const* block) -> void {
+
+        if (url.size() != 1) {
+            return;
+        }
+
+        std::string const& key = url[0];
+        QString qkey = QString::fromStdString(key);
+
+        DataModelInterface::DataStructureBlock::Kind kind = block->dataStructureKind();
+
+        if (kind != DataModelInterface::DataStructureBlock::Property) {
+            return;
+        }
+
+        DataModelInterface::GenericProperty const* propBlock = static_cast<DataModelInterface::GenericProperty const*>(block);
+
+        std::string data = DataModelInterface::GenericProperty::datumToString(propBlock->data());
+
+        QVariant var = meta_prop.read(item);
+
+        if (!var.canConvert<QVariantMap>()) {
+            return;
+        }
+
+        QString qdata = QString::fromStdString(data);
+        QVariantMap changed = var.toMap();
+
+        if (changed.contains(qkey)) {
+            if (changed[qkey] == qdata) {
+                return; // no update required
+            }
+        }
+
+        changed[qkey] = qdata;
+
+        meta_prop.write(item, changed);
+    });
+
+    prop->connectChangeWatcher<std::string>([meta_prop, item] (DataModelInterface::PropertySet::Url const& url, std::string const& data) -> void {
+
+        if (url.size() != 1) {
+            return;
+        }
+
+        std::string const& key = url[0];
+        QString qkey = QString::fromStdString(key);
+
+        QVariant var = meta_prop.read(item);
+
+        if (!var.canConvert<QVariantMap>()) {
+            return;
+        }
+
+        QString qdata = QString::fromStdString(data);
+        QVariantMap changed = var.toMap();
+
+        if (changed.contains(qkey)) {
+            if (changed[qkey] == qdata) {
+                return; // no update required
+            }
+        }
+
+        changed[qkey] = qdata;
+
+        meta_prop.write(item, changed);
+    });
+
+    prop->connectPropertyClearWatcher([meta_prop, item] (DataModelInterface::PropertySet::Url const& url,
+                                                         DataModelInterface::DataStructureBlock const* block) -> void {
+
+        if (url.size() != 1) {
+            return;
+        }
+
+        std::string const& key = url[0];
+        QString qkey = QString::fromStdString(key);
+
+        QVariant var = meta_prop.read(item);
+
+        if (!var.canConvert<QVariantMap>()) {
+            return;
+        }
+
+        QVariantMap changed = var.toMap();
+
+        if (!changed.contains(qkey)) {
+            return; // no update required
+        }
+
+        changed.remove(qkey);
+
+        meta_prop.write(item, changed);
+    });
+
+
+    PropertyNotifyHelper* notifyWatcher = new PropertyNotifyHelper([meta_prop, item, prop] () {
+        QVariant valVar = meta_prop.read(item);
+
+        if (!valVar.canConvert<QVariantMap>()) {
+            return;
+        }
+
+        QVariantMap map = valVar.toMap();
+
+        QStringList mapKeys = map.keys();
+        std::vector<std::string> propKeys = prop->keys();
+        QStringList qPropKeys;
+        qPropKeys.reserve(propKeys.size());
+        for (std::string const& str : propKeys) {
+            qPropKeys << QString::fromStdString(str);
+        }
+
+        QSet<QString> mapKeysSet(mapKeys.begin(), mapKeys.end());
+        QSet<QString> propKeysSet(qPropKeys.begin(), qPropKeys.end());
+
+        QSet<QString> toRemove = propKeysSet.subtract(mapKeysSet);
+
+        for (QString const& qkey : toRemove) {
+            std::string key = qkey.toStdString();
+            prop->clearBlock(key);
+        }
+
+        for (QString const& qkey : mapKeys) {
+            std::string key = qkey.toStdString();
+            QString qval = map[qkey].toString();
+            std::string val = qval.toStdString();
+
+            DataModelInterface::DataStructureBlock* block = prop->block(key);
+
+            if (block == nullptr) {
+                DataModelInterface::Property<std::string>* subprop = new DataModelInterface::Property<std::string>(prop);
+                subprop->setData(val);
+                prop->addBlock(key, subprop);
+                continue;
+            }
+
+            DataModelInterface::DataStructureBlock::Kind kind = block->dataStructureKind();
+
+            if (kind != DataModelInterface::DataStructureBlock::Property) {
+                return;
+            }
+
+            DataModelInterface::GenericProperty* propBlock = static_cast<DataModelInterface::GenericProperty *>(block);
+            propBlock->setData(val);
+        }
+
+    }, item);
+
+    notifyWatcher->connectMetaMethod(item, meta_prop.notifySignal());
+
+    propertySet->addBlock(keyName, prop);
+}
+
+template<>
+void extendPropertySetWithScalarQProperty<QDate>(QMetaProperty const& meta_prop,
+                                                 EditableItem* item,
+                                                 std::string const& keyName,
+                                                 DataModelInterface::PropertySet* propertySet) {
+
+    DataModelInterface::Property<std::string>* prop = new DataModelInterface::Property<std::string>(propertySet);
+
+    prop->connect<std::string>([meta_prop, item] (std::string const& data) -> void {
+
+        if (data.empty()) {
+            meta_prop.write(item, QDate());
+            return;
+        }
+
+        QString str = QString::fromStdString(data);
+
+        QDate date = QDate::fromString(str, "yyyy/MM/dd");
+
+        meta_prop.write(item, date);
+    });
+
+
+    PropertyNotifyHelper* notifyWatcher = new PropertyNotifyHelper([meta_prop, item, prop] () {
+        QVariant valVar = meta_prop.read(item);
+
+        if (!valVar.canConvert<QDate>()) {
+            return;
+        }
+
+        QDate lst = valVar.toDate();
+        std::string val = lst.toString("yyyy/MM/dd").toStdString();
+        prop->setData(val);
+    }, item);
+
+    notifyWatcher->connectMetaMethod(item, meta_prop.notifySignal());
+
+    propertySet->addBlock(keyName, prop);
+}
+
+void extendPropertySetWithEnumQProperty(QMetaProperty const& meta_prop,
+                                        EditableItem* item,
+                                        std::string const& keyName,
+                                        DataModelInterface::PropertySet* propertySet) {
+
+    assert(meta_prop.isEnumType());
+
+    DataModelInterface::Property<std::string>* prop = new DataModelInterface::Property<std::string>(propertySet);
+    QMetaEnum mEnum = meta_prop.enumerator();
+
+    prop->connect<std::string>([meta_prop, item, mEnum] (std::string const& data) -> void {
+
+        if (data.empty()) {
+            meta_prop.write(item, QVariant());
+            return;
+        }
+
+        bool ok = true;
+        int enumId = mEnum.keyToValue(data.c_str(), &ok);
+
+        if (!ok) {
+            meta_prop.write(item, QVariant());
+            return;
+        }
+
+        meta_prop.write(item, enumId);
+    });
+
+
+    PropertyNotifyHelper* notifyWatcher = new PropertyNotifyHelper([meta_prop, item, prop, mEnum] () {
+        QVariant valVar = meta_prop.read(item);
+
+        if (!valVar.canConvert<int>()) {
+            return;
+        }
+
+        QString str = mEnum.valueToKey(valVar.toInt());
+        std::string val = str.toStdString();
+        prop->setData(val);
+    }, item);
+
+    notifyWatcher->connectMetaMethod(item, meta_prop.notifySignal());
+
+    propertySet->addBlock(keyName, prop);
+}
+
 DataModelInterface::PropertySet* EditableItem::getPropertySet() {
 
     if (_property_set != nullptr) {
@@ -696,64 +947,91 @@ DataModelInterface::PropertySet* EditableItem::getPropertySet() {
 
         QMetaProperty mProp = mobj->property(i);
 
-        if (!mProp.isStored(this)) {
-            continue;
-        }
-
-        if (mProp.isConstant()) {
-            continue;
-        }
-
-        std::string keyName = mProp.name();
-
-        if (mProp.userType() == qMetaTypeId<Aline::EditableItem*>()) {
-            extendPropertySetWithScalarQProperty<Aline::EditableItem*>(mProp, this, keyName, _property_set);
-        } else if (mProp.userType() == qMetaTypeId<Aline::EditableItemList>()) {
-            extendPropertySetWithScalarQProperty<Aline::EditableItemList>(mProp, this, keyName, _property_set);
-        } else if (mProp.userType() == qMetaTypeId<bool>()) {
-            extendPropertySetWithScalarQProperty<bool>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<int8_t>()) {
-            extendPropertySetWithScalarQProperty<int8_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<uint8_t>()) {
-            extendPropertySetWithScalarQProperty<uint8_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<int16_t>()) {
-            extendPropertySetWithScalarQProperty<int16_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<uint16_t>()) {
-            extendPropertySetWithScalarQProperty<uint16_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<int32_t>()) {
-            extendPropertySetWithScalarQProperty<int32_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<uint32_t>()) {
-            extendPropertySetWithScalarQProperty<uint32_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<int64_t>()) {
-            extendPropertySetWithScalarQProperty<int64_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<uint64_t>()) {
-            extendPropertySetWithScalarQProperty<uint64_t>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<float>()) {
-            extendPropertySetWithScalarQProperty<float>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<double>()) {
-            extendPropertySetWithScalarQProperty<double>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<QString>()) {
-            extendPropertySetWithScalarQProperty<QString>(mProp, this, keyName, _property_set);
-
-        } else if (mProp.userType() == qMetaTypeId<QStringList>()) {
-            extendPropertySetWithScalarQProperty<QStringList>(mProp, this, keyName, _property_set);
-        }
-
+        connectGenericQPropertyToPropertySet(this, mProp, _property_set);
 
     }
 
     return _property_set;
+}
+
+bool EditableItem::connectGenericQPropertyToPropertySet(Aline::EditableItem* srcItem, QMetaProperty const& propDescr, DataModelInterface::PropertySet* propSet) {
+
+    if (!propDescr.isStored(srcItem)) {
+        return true;
+    }
+
+    if (propDescr.isConstant()) {
+        return true;
+    }
+
+    //used for debug
+    assert(propDescr.isReadable());
+    assert(propDescr.isWritable());
+    assert(propDescr.hasNotifySignal());
+
+    if (!propDescr.isReadable() or !propDescr.isWritable() or !propDescr.hasNotifySignal()) {
+        return false;
+    }
+
+    std::string keyName = propDescr.name();
+
+    if (propDescr.isEnumType()) {
+        extendPropertySetWithEnumQProperty(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<Aline::EditableItem*>()) {
+        extendPropertySetWithScalarQProperty<Aline::EditableItem*>(propDescr, srcItem, keyName, propSet);
+    } else if (propDescr.userType() == qMetaTypeId<Aline::EditableItemList>()) {
+        extendPropertySetWithScalarQProperty<Aline::EditableItemList>(propDescr, srcItem, keyName, propSet);
+    } else if (propDescr.userType() == qMetaTypeId<bool>()) {
+        extendPropertySetWithScalarQProperty<bool>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<int8_t>()) {
+        extendPropertySetWithScalarQProperty<int8_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<uint8_t>()) {
+        extendPropertySetWithScalarQProperty<uint8_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<int16_t>()) {
+        extendPropertySetWithScalarQProperty<int16_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<uint16_t>()) {
+        extendPropertySetWithScalarQProperty<uint16_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<int32_t>()) {
+        extendPropertySetWithScalarQProperty<int32_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<uint32_t>()) {
+        extendPropertySetWithScalarQProperty<uint32_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<int64_t>()) {
+        extendPropertySetWithScalarQProperty<int64_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<uint64_t>()) {
+        extendPropertySetWithScalarQProperty<uint64_t>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<float>()) {
+        extendPropertySetWithScalarQProperty<float>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<double>()) {
+        extendPropertySetWithScalarQProperty<double>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<QString>()) {
+        extendPropertySetWithScalarQProperty<QString>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<QStringList>()) {
+        extendPropertySetWithScalarQProperty<QStringList>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<QVariantMap>()) {
+        extendPropertySetWithScalarQProperty<QVariantMap>(propDescr, srcItem, keyName, propSet);
+
+    } else if (propDescr.userType() == qMetaTypeId<QDate>()) {
+        extendPropertySetWithScalarQProperty<QString>(propDescr, srcItem, keyName, propSet);
+
+    } else {
+        return false; //unsupported type
+    }
+
+    return true;
 }
 
 QString EditableItem::editAsTypeId() const {

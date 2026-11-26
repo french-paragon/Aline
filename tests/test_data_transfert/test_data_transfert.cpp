@@ -273,6 +273,65 @@ void TestDataTransfert::testItemDataModelTransfert() {
     Aline::Tests::DataTransfertTestSubItem* subItemScalar2 = qobject_cast<Aline::Tests::DataTransfertTestSubItem*>(item2->scalar_subitem_prop());
 
     QVERIFY(subItemScalar1 != nullptr);
+    QVERIFY(subItemScalar1 != subItemScalar2);
+    QVERIFY(subItemScalar1->checkItemsAreEquivalent(subItemScalar2));
+
+    QString scalar_subitem_test_str = "Kézako?\\%";
+    float scalar_subitem_test_float = 69.27;
+    QDate scalar_subitem_test_date(1969,7,20);
+    Aline::Tests::DataTransfertTestSubItem::TestEnum scalar_subitem_test_enum = Aline::Tests::DataTransfertTestSubItem::TestEnum::Buzz;
+
+    subItemScalar1->setStr_prop(scalar_subitem_test_str);
+    subItemScalar1->setFloat_prop(scalar_subitem_test_float);
+    subItemScalar1->setDate_prop(scalar_subitem_test_date);
+    subItemScalar1->setEnum_prop(scalar_subitem_test_enum);
+
+    QCOMPARE(subItemScalar1->str_prop(), scalar_subitem_test_str);
+    QCOMPARE(subItemScalar1->float_prop(), scalar_subitem_test_float);
+    QCOMPARE(subItemScalar1->date_prop(), scalar_subitem_test_date);
+    QCOMPARE(subItemScalar1->enum_prop(), scalar_subitem_test_enum);
+
+    QCOMPARE(subItemScalar2->str_prop(), scalar_subitem_test_str);
+    QCOMPARE(subItemScalar2->float_prop(), scalar_subitem_test_float);
+    QCOMPARE(subItemScalar2->date_prop(), scalar_subitem_test_date);
+    QCOMPARE(subItemScalar2->enum_prop(), scalar_subitem_test_enum);
+
+    QString testKey1 = "Foo";
+    QString testVal1 = "Bar";
+    QString testKey2 = "Fizz";
+    QString testVal2 = "Buzz";
+    QString testKey3 = "Vortech __ -!~||+1332\\";
+    QString testVal3 = "";
+    QString testKey4 = "iwi ^W^ ^_^ `_´ uwu UWU";
+    QString testVal4 = "   9212678 ";
+
+    subItemScalar1->setMapItem(testKey1, testVal1);
+    subItemScalar1->setMapItem(testKey2, testVal2);
+
+    QMap<QString, QString> mapItem2 = subItemScalar2->mappedItems();
+
+    QCOMPARE(mapItem2.size(), 2);
+    QVERIFY(mapItem2.contains(testKey1));
+    QVERIFY(mapItem2.contains(testKey2));
+
+    subItemScalar1->clearMapItem(testKey2);
+    subItemScalar1->setMapItem(testKey3, testVal3);
+
+    mapItem2 = subItemScalar2->mappedItems();
+
+    QCOMPARE(mapItem2.size(), 2);
+    QVERIFY(mapItem2.contains(testKey1));
+    QVERIFY(mapItem2.contains(testKey3));
+
+    subItemScalar1->setMapItem(testKey4, testVal4);
+
+    mapItem2 = subItemScalar2->mappedItems();
+
+    QCOMPARE(mapItem2.size(), 3);
+    QVERIFY(mapItem2.contains(testKey1));
+    QVERIFY(mapItem2.contains(testKey3));
+    QVERIFY(mapItem2.contains(testKey4));
+
     QVERIFY(subItemScalar1->checkItemsAreEquivalent(subItemScalar2));
 
     item1->setScalar_subitem_prop(nullptr);

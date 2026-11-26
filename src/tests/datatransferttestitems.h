@@ -24,6 +24,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../model/editableitemfactory.h"
 #include "../model/editableitemlist.h"
 
+#include <QDate>
+
 namespace Aline {
 namespace Tests {
 
@@ -34,6 +36,16 @@ class DataTransfertTestSubItem : public EditableItem
     Q_OBJECT
 public:
     static constexpr char TypeId[] = "DataTransfertTestSubItem";
+
+    enum TestEnum {
+        Foo,
+        Bar,
+        Fizz,
+        Buzz
+    };
+
+    Q_ENUM(TestEnum);
+
     DataTransfertTestSubItem(QString ref, DataTransfertTestItem *parent = nullptr);
 
     using Factory = EditableSubItemTemplateFactory<DataTransfertTestSubItem, DataTransfertTestItem>;
@@ -51,19 +63,47 @@ public:
     QString str_prop() const;
     void setStr_prop(const QString &newStr_prop);
 
+    TestEnum enum_prop() const;
+    void setEnum_prop(const TestEnum &newEnum_prop);
+
+    QDate date_prop() const;
+    void setDate_prop(const QDate &newDate_prop);
+
+    QVariantMap map_prop() const;
+    void setMap_prop(QVariantMap const& newMap_prop);
+
+    QMap<QString, QString> mappedItems() const;
+    void setMapItem(QString key, QString item);
+    void clearMapItem(QString key);
+
 Q_SIGNALS:
 
     void float_propChanged();
 
     void str_propChanged();
 
+    void enum_propChanged();
+
+    void date_propChanged();
+
+    void map_propChanged();
+
 protected:
 
     float _float_prop;
     QString _str_prop;
+
+    TestEnum _enum_prop;
+    QDate _date_prop;
+
+    QMap<QString, QString> _map_prop;
+
 private:
     Q_PROPERTY(float float_prop READ float_prop WRITE setFloat_prop NOTIFY float_propChanged FINAL)
     Q_PROPERTY(QString str_prop READ str_prop WRITE setStr_prop NOTIFY str_propChanged FINAL)
+    Q_PROPERTY(TestEnum enum_prop READ enum_prop WRITE setEnum_prop NOTIFY enum_propChanged FINAL)
+    Q_PROPERTY(QDate date_prop READ date_prop WRITE setDate_prop NOTIFY date_propChanged FINAL)
+    Q_PROPERTY(QVariantMap map_prop READ map_prop WRITE setMap_prop NOTIFY map_propChanged FINAL)
 };
 
 class DataTransfertTestItem : public EditableItem
