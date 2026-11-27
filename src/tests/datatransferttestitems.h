@@ -142,6 +142,13 @@ public:
     EditableItem* scalar_subitem_prop() const;
     void setScalar_subitem_prop(EditableItem* newScalar_subitem_prop);
 
+    QList<EditableItem *> items_qlist_prop() const;
+    void setItems_qlist_prop(const QList<EditableItem *> &newItems_qlist_prop);
+
+    void addQListSubItem(DataTransfertTestSubItem* newItem);
+    void removeQListSubItem(DataTransfertTestSubItem* item);
+    void clearSubItemQList();
+
 Q_SIGNALS:
 
     void int_propertyChanged();
@@ -153,12 +160,15 @@ Q_SIGNALS:
 
     void scalar_subitem_propChanged();
 
+    void items_qlist_propChanged();
+
 protected:
 
     int _int_property;
     QString _str_property;
 
     EditableItemList _items_list_prop;
+    QList<EditableItem*> _items_qlist_prop;
     QStringList _list_prop;
 
     DataTransfertTestSubItem* _scalar_subitem_prop;
@@ -169,6 +179,7 @@ private:
     Q_PROPERTY(Aline::EditableItemList items_list_prop READ items_list_prop WRITE set_items_list_prop NOTIFY items_list_propChanged FINAL)
     Q_PROPERTY(QStringList str_list_prop READ str_list_prop WRITE set_str_list_prop NOTIFY str_list_propChanged FINAL)
     Q_PROPERTY(Aline::EditableItem* scalar_subitem_prop READ scalar_subitem_prop WRITE setScalar_subitem_prop NOTIFY scalar_subitem_propChanged FINAL)
+    Q_PROPERTY(QList<Aline::EditableItem*> items_qlist_prop READ items_qlist_prop WRITE setItems_qlist_prop NOTIFY items_qlist_propChanged FINAL)
 };
 
 

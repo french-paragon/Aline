@@ -225,6 +225,27 @@ bool DataTransfertTestItem::checkItemsAreEquivalent(DataTransfertTestItem* other
         }
     }
 
+    matchesFound.clear();
+
+    for (int i = 0; i < _items_qlist_prop.size(); i++) {
+        DataTransfertTestSubItem* source = qobject_cast<DataTransfertTestSubItem*>(_items_qlist_prop[i]);
+        bool foundMatch = false;
+        for (int j = 0; j < _items_qlist_prop.size(); j++) {
+            if (matchesFound.contains(j)) {
+                continue;
+            }
+            DataTransfertTestSubItem* target = qobject_cast<DataTransfertTestSubItem*>(other->_items_qlist_prop[i]);
+            if (source->checkItemsAreEquivalent(target)) {
+                foundMatch = true;
+                matchesFound.insert(j);
+            }
+        }
+
+        if (!foundMatch) {
+            return false;
+        }
+    }
+
     return true;
 
 }
@@ -346,6 +367,66 @@ void DataTransfertTestItem::setScalar_subitem_prop(Aline::EditableItem* newScala
     }
     _scalar_subitem_prop = newItem;
     Q_EMIT scalar_subitem_propChanged();
+}
+
+QList<EditableItem *> DataTransfertTestItem::items_qlist_prop() const
+{
+    return _items_qlist_prop;
+}
+
+void DataTransfertTestItem::setItems_qlist_prop(const QList<EditableItem *> &newItems_qlist_prop)
+{
+    if (_items_qlist_prop == newItems_qlist_prop)
+        return;
+    _items_qlist_prop = newItems_qlist_prop;
+    Q_EMIT items_qlist_propChanged();
+}
+
+void DataTransfertTestItem::addQListSubItem(DataTransfertTestSubItem* newItem) {
+
+    for (int i = 0; i < _items_qlist_prop.size(); i++) {
+        if (_items_qlist_prop[i] == newItem) {
+            return;
+        }
+    }
+
+    insertSubItem(newItem);
+    _items_qlist_prop.append(newItem);
+    Q_EMIT items_qlist_propChanged();
+}
+void DataTransfertTestItem::removeQListSubItem(DataTransfertTestSubItem* item) {
+
+    bool found = false;
+    for (int i = 0; i < _items_qlist_prop.size(); i++) {
+        if (_items_qlist_prop[i] == item) {
+            found = true;
+            break;
+        }
+    }
+
+    if (!found) {
+        return;
+    }
+
+    removeSubItemRef(item);
+    _items_qlist_prop.removeAll(item);
+    Q_EMIT items_qlist_propChanged();
+}
+void DataTransfertTestItem::clearSubItemQList() {
+
+    QVector<EditableItem*> items;
+    items.reserve(_items_qlist_prop.size());
+
+    for (int i = 0; i < _items_qlist_prop.size(); i++) {
+        items.push_back(_items_qlist_prop[i]);
+    }
+
+    for (EditableItem* item : items) {
+        _items_qlist_prop.removeAll(item);
+    }
+
+    Q_EMIT items_qlist_propChanged();
+
 }
 
 } // namespace Tests

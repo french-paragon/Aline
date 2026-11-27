@@ -56,6 +56,8 @@ const char* EditableItem::TYPE_ID_NAME = "type_id";
 
 const char* EditableItem::CHILDREN_PROP_NAME = "ref_childrens";
 
+int EditableItem::registrationCodes = qRegisterMetaType<EditableItem*>() + qRegisterMetaType<QList<EditableItem*>>();
+
 EditableItem::ManagedEditableItemReference& EditableItem::ManagedEditableItemReference::operator=(ManagedEditableItemReference const& other) {
 
 	clearReference(); //clear previous refence
@@ -297,6 +299,9 @@ void extendPropertySetWithScalarQProperty(QMetaProperty const& meta_prop,
 
     DataModelInterface::Property<T>* prop = new DataModelInterface::Property<T>(propertySet);
 
+    T val = qvariant_cast<T>(meta_prop.read(item));
+    prop->setData(val);
+
     prop->template connect<T>([meta_prop, item] (T const& data) {
         meta_prop.write(item, QVariant::fromValue(data));
     });
@@ -326,6 +331,9 @@ void extendPropertySetWithScalarQProperty<QString>(QMetaProperty const& meta_pro
 
 
     DataModelInterface::Property<std::string>* prop = new DataModelInterface::Property<std::string>(propertySet);
+
+    QString val = meta_prop.read(item).toString();
+    prop->setData(val.toStdString());
 
     prop->connect<std::string>([meta_prop, item] (std::string const& data) {
         meta_prop.write(item, QString::fromStdString(data));
@@ -602,6 +610,155 @@ void extendPropertySetWithScalarQProperty<Aline::EditableItemList>(QMetaProperty
 
 }
 
+
+
+template<>
+void extendPropertySetWithScalarQProperty<QList<Aline::EditableItem*>>(QMetaProperty const& meta_prop,
+                                                                   EditableItem* item,
+                                                                   std::string const& keyName,
+                                                                   DataModelInterface::PropertySet* propertySet) {
+
+
+    QList<Aline::EditableItem*> subItemsList = qvariant_cast<QList<Aline::EditableItem*>>(meta_prop.read(item));
+
+    DataModelInterface::PropertySet* listSet = new DataModelInterface::PropertySet;
+
+    listSet->setTypeInfosHook([] () -> std::string {
+        return "aline_editable_item_list"; //not so important, we assume we will not have to build/replace these blocks
+    });
+
+    for (Aline::EditableItem* subItem : subItemsList) {
+
+        if (subItem == nullptr) {
+            continue;
+        }
+
+        std::string keyName = subItem->getRef().toStdString();
+        DataModelInterface::PropertySet* prop = subItem->getPropertySet();
+
+        listSet->addBlock(keyName, prop);
+    }
+
+    PropertyNotifyHelper* notifyWatcher = new PropertyNotifyHelper([meta_prop, item, listSet] () {
+        QVariant valVar = meta_prop.read(item);
+
+        if (!valVar.canConvert<QList<Aline::EditableItem*>>()) {
+            return;
+        }
+
+        QList<Aline::EditableItem*> subItemsList = qvariant_cast<QList<Aline::EditableItem*>>(valVar);
+
+        QSet<QString> keysInSet;
+        QSet<QString> keysToRemoveInSet;
+        QSet<EditableItem*> itemsToAddInSet;
+
+        std::vector<std::string> keys = listSet->keys();
+
+        for (std::string const& key : keys) {
+            keysInSet.insert(QString::fromStdString(key));
+        }
+
+        keysToRemoveInSet = keysInSet;
+
+        for (Aline::EditableItem* subitem : subItemsList) {
+            if (subitem == nullptr) {
+                continue;
+            }
+
+            QString key = subitem->getRef();
+
+            if (keysInSet.contains(key)) {
+                keysToRemoveInSet.remove(key);
+            } else {
+                itemsToAddInSet.insert(subitem);
+            }
+        }
+
+        for (QString const& key : keysToRemoveInSet) {
+            listSet->clearBlock(key.toStdString());
+        }
+
+        for (Aline::EditableItem* subItem : itemsToAddInSet) {
+
+            std::string keyName = subItem->getRef().toStdString();
+            DataModelInterface::PropertySet* prop = subItem->getPropertySet();
+
+            listSet->addBlock(keyName, prop);
+        }
+    }, item);
+
+    notifyWatcher->connectMetaMethod(item, meta_prop.notifySignal());
+
+    //react to an element being destroyed in the set
+    listSet->connectPropertyClearWatcher([meta_prop, item] (DataModelInterface::PropertySet::Url const& url,
+                                                           DataModelInterface::DataStructureBlock const* block) {
+
+        if (url.size() != 1) {
+            return;
+        }
+
+        QString ref = QString::fromStdString(url[0]);
+
+        QList<Aline::EditableItem*> subItemsList = qvariant_cast<QList<Aline::EditableItem*>>(meta_prop.read(item));
+
+        for (int i = 0; i < subItemsList.size(); i++) {
+            if (subItemsList[i]->getRef() == ref) {
+                Aline::EditableItem* item = subItemsList[i];
+                item->deleteLater();
+                subItemsList.removeAt(i);
+                break;
+            }
+        }
+
+        meta_prop.write(item, QVariant::fromValue(subItemsList));
+
+    });
+
+    //react to an element being about to be added in the set
+    listSet->setSubSetConstructorHook([meta_prop, item] (std::string const& key, std::string const& typeInfos) -> DataModelInterface::PropertySet* {
+
+        QList<Aline::EditableItem*> subItemsList = qvariant_cast<QList<Aline::EditableItem*>>(meta_prop.read(item));
+
+        QString qKey = QString::fromStdString(key);
+
+        for (int i = 0; i < subItemsList.size(); i++) {
+            if (subItemsList[i]->getRef() == qKey) {
+                DataModelInterface::PropertySet* block = subItemsList[i]->getPropertySet();
+                return block;
+            }
+        }
+
+        EditableItemManager* manager = item->getManager();
+
+        if (manager == nullptr) {
+            return nullptr;
+        }
+
+        EditableItemFactoryManager* factoryManager = manager->factoryManager();
+
+        if (factoryManager == nullptr) {
+            return nullptr;
+        }
+
+        QString typeId = QString::fromStdString(typeInfos);
+
+        EditableItem* factorizedItem = factoryManager->createSubItem(typeId, qKey, item);
+
+        if (factorizedItem == nullptr) {
+            return nullptr;
+        }
+
+        subItemsList.append(factorizedItem);
+        meta_prop.write(item, QVariant::fromValue(subItemsList));
+
+        return factorizedItem->getPropertySet();
+
+    });
+
+    propertySet->addBlock(keyName, listSet);
+
+}
+
 template<>
 void extendPropertySetWithScalarQProperty<QStringList>(QMetaProperty const& meta_prop,
                                                        EditableItem* item,
@@ -609,6 +766,31 @@ void extendPropertySetWithScalarQProperty<QStringList>(QMetaProperty const& meta
                                                        DataModelInterface::PropertySet* propertySet) {
 
     DataModelInterface::Property<std::string>* prop = new DataModelInterface::Property<std::string>(propertySet);
+
+    auto updatePropValue = [meta_prop, item, prop] () {
+        QVariant valVar = meta_prop.read(item);
+
+        if (!valVar.canConvert<QStringList>()) {
+            return;
+        }
+
+        QStringList lst = valVar.toStringList();
+
+        for (QString & str : lst) {
+            str.replace("\\", "\\\\"); //encode the '\' character, to avoid having a trailing \ escaping a % it should not.
+            str.replace("%", "\\%"); //encode the '%' character, as this is the one we will use as separator when encoding the list.
+        }
+
+        if (lst.isEmpty()) {
+            prop->setData("");
+        } else {
+            std::string val = ("%" + lst.join('%')).toStdString();
+            prop->setData(val);
+        }
+    };
+
+    //set initial value
+    updatePropValue();
 
     prop->connect<std::string>([meta_prop, item] (std::string const& data) -> void {
 
@@ -652,27 +834,7 @@ void extendPropertySetWithScalarQProperty<QStringList>(QMetaProperty const& meta
     });
 
 
-    PropertyNotifyHelper* notifyWatcher = new PropertyNotifyHelper([meta_prop, item, prop] () {
-        QVariant valVar = meta_prop.read(item);
-
-        if (!valVar.canConvert<QStringList>()) {
-            return;
-        }
-
-        QStringList lst = valVar.toStringList();
-
-        for (QString & str : lst) {
-            str.replace("\\", "\\\\"); //encode the '\' character, to avoid having a trailing \ escaping a % it should not.
-            str.replace("%", "\\%"); //encode the '%' character, as this is the one we will use as separator when encoding the list.
-        }
-
-        if (lst.isEmpty()) {
-            prop->setData("");
-        } else {
-            std::string val = ("%" + lst.join('%')).toStdString();
-            prop->setData(val);
-        }
-    }, item);
+    PropertyNotifyHelper* notifyWatcher = new PropertyNotifyHelper(updatePropValue, item);
 
     notifyWatcher->connectMetaMethod(item, meta_prop.notifySignal());
 
@@ -982,6 +1144,8 @@ bool EditableItem::connectGenericQPropertyToPropertySet(Aline::EditableItem* src
         extendPropertySetWithScalarQProperty<Aline::EditableItem*>(propDescr, srcItem, keyName, propSet);
     } else if (propDescr.userType() == qMetaTypeId<Aline::EditableItemList>()) {
         extendPropertySetWithScalarQProperty<Aline::EditableItemList>(propDescr, srcItem, keyName, propSet);
+    } else if (propDescr.userType() == qMetaTypeId<QList<Aline::EditableItem*>>()) {
+        extendPropertySetWithScalarQProperty<QList<Aline::EditableItem*>>(propDescr, srcItem, keyName, propSet);
     } else if (propDescr.userType() == qMetaTypeId<bool>()) {
         extendPropertySetWithScalarQProperty<bool>(propDescr, srcItem, keyName, propSet);
 

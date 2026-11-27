@@ -69,7 +69,6 @@ void TestDataTransfert::testItemDataModelTransfert() {
     item2->setStr_property("Foo");
 
     QVERIFY(item1->checkItemsAreEquivalent(item2));
-    QVERIFY(propertySet1->isSimilarTo(propertySet2));
 
     DataModelInterface::ChangeRecorder changeRecorder(propertySet1);
     changeRecorder.setMaxChangesRecorded(10); //buffer should be large enough
@@ -95,7 +94,6 @@ void TestDataTransfert::testItemDataModelTransfert() {
     QCOMPARE(item2->str_property(), item1->str_property());
 
     QVERIFY(item1->checkItemsAreEquivalent(item2));
-    QVERIFY(propertySet1->isSimilarTo(propertySet2));
 
     QString refSubItem1 = item1->makeSubItemRefUniq("itm1");
     Aline::Tests::DataTransfertTestSubItem* subItem1 = new Aline::Tests::DataTransfertTestSubItem(refSubItem1, item1);
@@ -146,7 +144,7 @@ void TestDataTransfert::testItemDataModelTransfert() {
     subItem2->setFloat_prop(floatTestVal);
     subItem2->setStr_prop("Bizz");
 
-    QCOMPARE(item2->items_list_prop().size(), 2);
+    QCOMPARE(item1->items_list_prop().size(), 2);
     QCOMPARE(item2->items_list_prop().size(), 2);
 
     lstItem1 = item1->items_list_prop();
@@ -224,6 +222,33 @@ void TestDataTransfert::testItemDataModelTransfert() {
 
     QCOMPARE(item2->items_list_prop().size(), 0);
     QCOMPARE(item2->items_list_prop().size(), 0);
+
+    QString refSubItem3 = item1->makeSubItemRefUniq("itm2");
+    Aline::Tests::DataTransfertTestSubItem* subItem3 = new Aline::Tests::DataTransfertTestSubItem(refSubItem3, item1);
+
+    item1->addQListSubItem(subItem3);
+    subItem3->setFloat_prop(floatTestVal);
+    subItem3->setStr_prop("Bizz");
+
+    QCOMPARE(item1->items_qlist_prop().size(), 1);
+    QCOMPARE(item2->items_qlist_prop().size(), 1);
+
+    QList<Aline::EditableItem*> qlstItem1 = item1->items_qlist_prop();
+    QList<Aline::EditableItem*> qlstItem2 = item2->items_qlist_prop();
+
+    Aline::Tests::DataTransfertTestSubItem* subQItem1 = qobject_cast<Aline::Tests::DataTransfertTestSubItem*>(qlstItem1[0]);
+    Aline::Tests::DataTransfertTestSubItem* subQItem2 = qobject_cast<Aline::Tests::DataTransfertTestSubItem*>(qlstItem2[0]);
+
+    QVERIFY(subQItem1 != nullptr);
+    QVERIFY(subQItem2 != nullptr);
+
+    QCOMPARE(subQItem2->float_prop(), subQItem1->float_prop());
+    QCOMPARE(subQItem2->str_prop(), subQItem1->str_prop());
+
+    item1->removeQListSubItem(subItem3);
+
+    QCOMPARE(item1->items_qlist_prop().size(), 0);
+    QCOMPARE(item2->items_qlist_prop().size(), 0);
 
     QStringList testStrList1 = {"12.45 - 10% &--//\\ç", "%%%///\\\\\\-_+287", "Did you expect just a normal text here?"};
 

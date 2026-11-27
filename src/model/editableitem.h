@@ -488,6 +488,8 @@ protected:
 
 private:
 
+    static int registrationCodes;
+
 	void setParentItem(EditableItem* parent);
 
 	EditableItemManager* _manager;
