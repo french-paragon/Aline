@@ -382,6 +382,17 @@ public Q_SLOTS:
 
 protected:
 
+    /*!
+     * \brief additionalForbiddenReferences gives some refs that a subitem cannot freely take
+     *
+     * making a unique reference for an item require to know the references of existing items.
+     * In theory, the set of used references is maintained by the item, but for certain critical parts of the software
+     * some might want to run some test, ensuring the the correct references are properly loaded in the set of used references.
+     *
+     * By default, this function return an empty set, it can be re-implemented into sub items that require it.
+     */
+    virtual QSet<QString> additionalForbiddenReferences() const;
+
 	/*!
 	 * \brief treatParentRefChange is called by a parent editable item to let subitem warn referents about their changes in url.
 	 * \param oldParentUrl the old url of the parent

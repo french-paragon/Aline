@@ -1340,6 +1340,10 @@ bool EditableItem::canReferedItemBeSubstituted(QString const& newItemRef, QStrin
     return newItem->getTypeId() == newItem->getTypeId();
 }
 
+QSet<QString> EditableItem::additionalForbiddenReferences() const {
+    return {};
+}
+
 void EditableItem::treatParentRefChange(QString oldParentUrl, QString newParentUrl) {
 
 	QString oldUrl = oldParentUrl + getManager()->refUrlSeparator() + getRef();
@@ -1491,7 +1495,11 @@ bool EditableItem::setEditableItemListUnsorted(EditableItemList const& newList,
 
 QString EditableItem::makeSubItemRefUniq(QString const& subItemRef) const {
 
-	if (!_usedRef.contains(subItemRef)) {
+    QSet<QString> forbidden = additionalForbiddenReferences();
+
+    forbidden.unite(_usedRef);
+
+    if (!forbidden.contains(subItemRef)) {
 		return subItemRef;
 	}
 
@@ -1504,7 +1512,7 @@ QString EditableItem::makeSubItemRefUniq(QString const& subItemRef) const {
 	do {
 		proposed_ref = model.arg(i);
 		i++;
-	} while (_usedRef.contains(proposed_ref));
+    } while (forbidden.contains(proposed_ref));
 
 	return proposed_ref;
 
