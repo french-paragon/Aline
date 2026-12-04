@@ -1052,7 +1052,11 @@ void extendPropertySetWithEnumQProperty(QMetaProperty const& meta_prop,
     assert(meta_prop.isEnumType());
 
     DataModelInterface::Property<std::string>* prop = new DataModelInterface::Property<std::string>(propertySet);
+
     QMetaEnum mEnum = meta_prop.enumerator();
+
+    QString val = mEnum.valueToKey(meta_prop.read(item).toInt());
+    prop->setData(val.toStdString());
 
     prop->connect<std::string>([meta_prop, item, mEnum] (std::string const& data) -> void {
 
