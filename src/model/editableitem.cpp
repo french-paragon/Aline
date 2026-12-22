@@ -1270,6 +1270,10 @@ void EditableItem::changeRef(QString const& newRef) {
 }
 
 void EditableItem::warnRefering(QString referentItemRef) {
+    QString url = getFullRefUrl();
+    if (url == referentItemRef) {
+        return; //the item can refer to itself, but no need to mark it TODO: check if we want to change that in the future
+    }
 	_referentItems.insert(referentItemRef);
 	newUnsavedChanges();
 }
@@ -1440,7 +1444,9 @@ void EditableItem::onLoadingDone() {
 }
 void EditableItem::setReferentItemList(QList<QString> const& referentItems) {
     if (!hasBeenLoadedFromDisk()) {
-        _referentItems = QSet<QString>::fromList(referentItems);
+        _referentItems = QSet<QString>(referentItems.begin(), referentItems.end());
+        QString url = getFullRefUrl();
+        _referentItems.remove(url); //ensure the item itself is not loaded there
     }
 }
 
