@@ -185,7 +185,8 @@ EditableItem::EditableItem(QString ref, Aline::EditableItemManager *parent) :
 	_manager(parent),
 	_parentItem(nullptr),
 	_changeDetectionIsBlocked(false),
-	_hasBeenLoadedFromDisk(true)
+    _hasBeenLoadedFromDisk(true),
+    _isSingleton(false)
 {
 	qRegisterMetaType<Aline::EditableItem*>();
 
