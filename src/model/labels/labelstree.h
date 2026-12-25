@@ -24,6 +24,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 #include <QAbstractItemModel>
 #include <QSet>
 
+namespace DataModelInterface {
+class PropertySet;
+}
+
 namespace Aline {
 
 class Label;
@@ -75,6 +79,12 @@ public:
 
 	QStringList activeLabelFilter() const;
 
+    /*!
+     * \brief getPropertySet get a property set representing the
+     * \return
+     */
+    virtual DataModelInterface::PropertySet* getPropertySet();
+
 Q_SIGNALS:
 
 	void activeLabelFilterChanged(QStringList labelFilter);
@@ -94,17 +104,24 @@ protected:
 	bool moveRefsToParent(QStringList refs, QModelIndex const& parent);
 	bool moveRefToParent(QString ref, QModelIndex const& parent);
 
-	Label* findLabelByRef(QString const& ref, Label* parentLabel = nullptr);
+    Label* findLabelByRef(QString const& ref, Label* parentLabel = nullptr);
+    Label* findRootLabelByRef(QString const& ref, bool includeAutoLabels = false);
+
+    static void addLabelToPropertySet(DataModelInterface::PropertySet* propSet, Label* label);
 
 	QVector<Label*> _labels;
 	QVector<Label*> _auto_labels;
 
-	QSet<QString> _labelsRefs;
+    QSet<QString> _removeIndicator;
+    QSet<QString> _labelsRefs;
 
 	EditableItemManager* _parentManager;
 
 	Label* _activeLabel;
 
+    DataModelInterface::PropertySet* _propertySet;
+
+    friend class Label;
 	friend class AutoLabelAppInterface;
 
 };

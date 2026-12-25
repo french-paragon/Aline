@@ -3,6 +3,8 @@
 #include <QObject>
 
 #include "../../src/model/editableitemfactory.h"
+#include "../../src/model/labels/labelstree.h"
+#include "../../src/model/labels/label.h"
 
 #include "../../src/tests/datatransferttestitems.h"
 #include "../../src/tests/testeditableitemmanager.h"
@@ -18,6 +20,8 @@ private Q_SLOTS:
     void initTestCase();
 
     void testItemDataModelTransfert();
+    void testLabelDataModelBuild();
+    void testLabelDataModelTransfert();
 
 private:
 
@@ -365,6 +369,237 @@ void TestDataTransfert::testItemDataModelTransfert() {
     subItemScalar2 = qobject_cast<Aline::Tests::DataTransfertTestSubItem*>(item2->scalar_subitem_prop());
 
     QVERIFY(subItemScalar1 == nullptr and subItemScalar2 == nullptr);
+
+}
+
+void TestDataTransfert::testLabelDataModelBuild() {
+
+    Aline::LabelsTree tree;
+
+    DataModelInterface::PropertySet* propertySet = tree.getPropertySet();
+
+    QVERIFY(propertySet != nullptr);
+
+    tree.insertRows(0, 1);
+
+    QCOMPARE(tree.rowCount(), 1);
+
+    Aline::Label* label1 = tree.labelFromIndex(tree.index(0,0));
+
+    QVERIFY(label1 != nullptr);
+
+    QVERIFY(!label1->getRef().isEmpty());
+
+    QString Label1Name1 = "Label1";
+    label1->setObjectName(Label1Name1);
+
+    QCOMPARE(label1->objectName(), Label1Name1);
+
+    std::string ref = label1->getRef().toStdString();
+
+    QVERIFY(propertySet->contains(ref));
+
+    DataModelInterface::DataStructureBlock* blockLabel1 = propertySet->block(ref);
+
+    QVERIFY(blockLabel1 != nullptr);
+
+    QCOMPARE(blockLabel1->dataStructureKind(), DataModelInterface::DataStructureBlock::Set);
+
+    DataModelInterface::PropertySet* propSetLabel1 = static_cast<DataModelInterface::PropertySet*>(blockLabel1);
+
+    std::string nameRef = "name";
+
+    QVERIFY(propSetLabel1->contains(nameRef));
+
+
+    DataModelInterface::DataStructureBlock* blockLabel1Name = propSetLabel1->block(nameRef);
+
+    QVERIFY(blockLabel1Name != nullptr);
+
+    QCOMPARE(blockLabel1Name->dataStructureKind(), DataModelInterface::DataStructureBlock::Property);
+
+    DataModelInterface::GenericProperty* propLabel1Name = static_cast<DataModelInterface::GenericProperty*>(blockLabel1Name);
+
+    QString datablockName = QString::fromStdString(std::get<std::string>(propLabel1Name->data()));
+
+    QCOMPARE(datablockName, label1->objectName());
+
+    //remove the label
+    tree.removeRows(0, 1);
+
+    QCOMPARE(tree.rowCount(), 0);
+
+    QVERIFY(!propertySet->contains(ref));
+
+
+}
+
+void TestDataTransfert::testLabelDataModelTransfert() {
+
+    Aline::LabelsTree tree1;
+    Aline::LabelsTree tree2;
+
+
+    DataModelInterface::PropertySet* propertySet1 = tree1.getPropertySet();
+    DataModelInterface::PropertySet* propertySet2 = tree2.getPropertySet();
+
+    QVERIFY(propertySet1 != nullptr);
+    QVERIFY(propertySet2 != nullptr);
+
+
+    DataModelInterface::ChangeRecorder changeRecorder(propertySet1);
+    changeRecorder.setMaxChangesRecorded(10); //buffer should be large enough
+
+    DataModelInterface::ChangeRecorder::CallBack callBack = [propertySet2]
+        (DataModelInterface::ChangeRecorder const* recorder,
+         DataModelInterface::ChangeRecorder::ChangeRecordInfo const& changeRecordInfos) {
+            for (DataModelInterface::ChangeRecord const& changeRecord : changeRecordInfos.redo) {
+                changeRecord.apply(propertySet2);
+            }
+        };
+
+    changeRecorder.registerCallback(callBack);
+
+    tree1.insertRows(0, 1);
+
+    QCOMPARE(tree1.rowCount(), 1);
+    QCOMPARE(tree2.rowCount(), 1);
+
+    Aline::Label* label1_tree1 = tree1.labelFromIndex(tree1.index(0,0));
+    Aline::Label* label1_tree2 = tree2.labelFromIndex(tree2.index(0,0));
+
+    QVERIFY(label1_tree1 != nullptr);
+    QVERIFY(label1_tree2 != nullptr);
+
+    QVERIFY(!label1_tree1->getRef().isEmpty());
+    QVERIFY(!label1_tree2->getRef().isEmpty());
+    QCOMPARE(label1_tree1->getRef(), label1_tree2->getRef());
+
+    QString Label1Name1 = "Label1";
+    label1_tree1->setObjectName(Label1Name1);
+
+    QCOMPARE(label1_tree1->objectName(), Label1Name1);
+    QCOMPARE(label1_tree2->objectName(), Label1Name1);
+
+    tree1.insertRows(1, 1);
+
+    QCOMPARE(tree1.rowCount(), 2);
+    QCOMPARE(tree2.rowCount(), 2);
+
+    Aline::Label* label2_tree1 = tree1.labelFromIndex(tree1.index(1,0));
+    Aline::Label* label2_tree2 = tree2.labelFromIndex(tree2.index(1,0));
+
+    QVERIFY(label2_tree1 != nullptr);
+    QVERIFY(label2_tree2 != nullptr);
+
+    QVERIFY(label2_tree1 != label1_tree1);
+    QVERIFY(label2_tree2 != label1_tree2);
+
+    QVERIFY(!label2_tree1->getRef().isEmpty());
+    QVERIFY(!label2_tree2->getRef().isEmpty());
+    QVERIFY(label2_tree1->getRef() != label1_tree1->getRef());
+    QVERIFY(label2_tree2->getRef() != label1_tree2->getRef());
+    QCOMPARE(label2_tree1->getRef(), label2_tree2->getRef());
+
+    QString Label2Name1 = "Label2";
+    label2_tree1->setObjectName(Label2Name1);
+
+    QCOMPARE(label2_tree1->objectName(), Label2Name1);
+    QCOMPARE(label2_tree2->objectName(), Label2Name1);
+
+    tree1.insertRows(2, 1);
+
+    QCOMPARE(tree1.rowCount(), 3);
+    QCOMPARE(tree2.rowCount(), 3);
+
+    Aline::Label* label3_tree1 = tree1.labelFromIndex(tree1.index(2,0));
+    Aline::Label* label3_tree2 = tree2.labelFromIndex(tree2.index(2,0));
+
+    QVERIFY(label3_tree1 != nullptr);
+    QVERIFY(label3_tree2 != nullptr);
+
+    QVERIFY(label3_tree1 != label1_tree1);
+    QVERIFY(label3_tree2 != label1_tree2);
+
+    QVERIFY(label3_tree1 != label2_tree1);
+    QVERIFY(label3_tree2 != label2_tree2);
+
+    QVERIFY(!label3_tree1->getRef().isEmpty());
+    QVERIFY(!label3_tree2->getRef().isEmpty());
+    QVERIFY(label3_tree1->getRef() != label1_tree1->getRef());
+    QVERIFY(label3_tree1->getRef() != label2_tree1->getRef());
+    QCOMPARE(label3_tree1->getRef(), label3_tree2->getRef());
+
+    QString Label3Name1 = "Label3";
+    label3_tree1->setObjectName(Label3Name1);
+
+    QCOMPARE(label3_tree1->objectName(), Label3Name1);
+    QCOMPARE(label3_tree2->objectName(), Label3Name1);
+
+    tree1.removeRows(1, 1);
+
+    QCOMPARE(tree1.rowCount(), 2);
+    QCOMPARE(tree2.rowCount(), 2);
+
+    Aline::Label* label1_tree1_e = tree1.labelFromIndex(tree1.index(0,0));
+    Aline::Label* label1_tree2_e = tree2.labelFromIndex(tree2.index(0,0));
+
+    Aline::Label* label3_tree1_e = tree1.labelFromIndex(tree1.index(1,0));
+    Aline::Label* label3_tree2_e = tree2.labelFromIndex(tree2.index(1,0));
+
+    QCOMPARE(label1_tree1_e, label1_tree1);
+    QCOMPARE(label1_tree2_e, label1_tree2);
+
+    QCOMPARE(label3_tree1_e, label3_tree1);
+    QCOMPARE(label3_tree2_e, label3_tree2);
+
+    QModelIndex label3idx_tree1 = tree1.index(1,0);
+    QModelIndex label3idx_tree2 = tree2.index(1,0);
+    tree1.insertRows(0, 1, label3idx_tree1);
+
+    QCOMPARE(tree1.rowCount(), 2);
+    QCOMPARE(tree2.rowCount(), 2);
+
+    QCOMPARE(tree1.rowCount(label3idx_tree1), 1);
+    QCOMPARE(tree2.rowCount(label3idx_tree2), 1);
+
+    Aline::Label* sublabel1_tree1 = tree1.labelFromIndex(tree1.index(0,0, label3idx_tree1));
+    Aline::Label* sublabel1_tree2 = tree2.labelFromIndex(tree2.index(0,0, label3idx_tree2));
+
+    QVERIFY(sublabel1_tree1 != nullptr);
+    QVERIFY(sublabel1_tree2 != nullptr);
+
+    QCOMPARE(sublabel1_tree1->parentLabel(), label3_tree1);
+    QCOMPARE(sublabel1_tree2->parentLabel(), label3_tree2);
+
+    tree1.insertRows(1, 1, label3idx_tree1);
+
+    QCOMPARE(tree1.rowCount(), 2);
+    QCOMPARE(tree2.rowCount(), 2);
+
+    QCOMPARE(tree1.rowCount(label3idx_tree1), 2);
+    QCOMPARE(tree2.rowCount(label3idx_tree2), 2);
+
+    Aline::Label* sublabel2_tree1 = tree1.labelFromIndex(tree1.index(1,0, label3idx_tree1));
+    Aline::Label* sublabel2_tree2 = tree2.labelFromIndex(tree2.index(1,0, label3idx_tree2));
+
+    QVERIFY(sublabel2_tree1 != nullptr);
+    QVERIFY(sublabel2_tree2 != nullptr);
+
+    QVERIFY(sublabel2_tree1 != sublabel1_tree1);
+    QVERIFY(sublabel2_tree2 != sublabel1_tree2);
+
+    QCOMPARE(sublabel2_tree1->parentLabel(), label3_tree1);
+    QCOMPARE(sublabel2_tree2->parentLabel(), label3_tree2);
+
+    tree1.removeRows(1, 1, label3idx_tree1);
+
+    QCOMPARE(tree1.rowCount(), 2);
+    QCOMPARE(tree2.rowCount(), 2);
+
+    QCOMPARE(tree1.rowCount(label3idx_tree1), 1);
+    QCOMPARE(tree2.rowCount(label3idx_tree2), 1);
+
 
 }
 

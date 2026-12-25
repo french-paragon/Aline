@@ -64,17 +64,22 @@ public:
 	bool insertSubLabels(int row, QVector<Label*> const& labels);
 	bool removeLabels(int row, int count);
 	QVector<Label*> const& subLabels() const;
+    inline int nSubLabels() const {
+        return _childrens.size();
+    }
 
 	bool markItem(Aline::EditableItem* item);
 	bool unmarkItem(Aline::EditableItem* item);
 
 	bool markItem(QString const& itemRef);
 	bool unmarkItem(QString const& itemRef);
+    void setMarkedItems(QStringList const& refs);
 
 	QVector<QString> itemsRefs() const;
 
 	Label* parentLabel() const;
 	LabelsTree* parentTree() const;
+    Label* subLabelByRef(QString const& ref) const;
 
 	bool hasBeenRefed() const;
 
@@ -87,13 +92,18 @@ Q_SIGNALS:
 
 	void itemRefAdded(QString newRef);
 	void itemRefRemoved(QString oldRef);
+    void itemsRefsChanged();
+
+    void subLabelAdded(QString newLabelRef);
+    void subLabelAboutToBeRemoved(QString labelRef);
 
 public Q_SLOTS:
 
 protected:
 
 	QVector<Label*> _childrens;
-	QVector<QString> _itemsRefs;
+    QVector<QString> _itemsRefs;
+    QStringList _deletedChildren;
 
 	Label* _parentLabel;
 	LabelsTree* _treeParent;

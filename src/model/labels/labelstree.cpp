@@ -25,6 +25,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "./autolabelappinterface.h"
 
+#include <DataModelInterface/property.h>
+
 #include <QIcon>
 #include <QMimeData>
 
@@ -35,7 +37,8 @@ const char* LabelsTree::LabelRefMimeType = "text/itemlabelref";
 LabelsTree::LabelsTree(EditableItemManager *parent) :
 	QAbstractItemModel(parent),
 	_parentManager(parent),
-	_activeLabel(nullptr)
+    _activeLabel(nullptr),
+    _propertySet(nullptr)
 {
 
 	App* app = App::getAppInstance();
@@ -116,7 +119,7 @@ int LabelsTree::rowCount(const QModelIndex &parent) const {
 	Label* label = (Label*) parent.internalPointer();
 
 	if (label != nullptr) {
-		return label->children().size();
+        return label->subLabels().size();
 	}
 
 	return 0;
@@ -411,6 +414,18 @@ bool LabelsTree::insertRows(int prow, int count, const QModelIndex &parent) {
 		for (int i = row; i < row + count; i++) {
 			_labels[i] = new Label(this);
 
+            QString ref = "l";
+
+            int delta = 1;
+            while (_labelsRefs.contains(ref)) {
+                ref = QString("l%1").arg(delta);
+                delta++;
+            }
+
+            _labels[i]->setRef(ref);
+            ref = _labels[i]->getRef();
+            _labelsRefs.insert(ref);
+
 			connect(_labels[i], &Label::refChanged, this, &LabelsTree::exchangeRef);
 			connect(_labels[i], &Label::gettedRef, this, &LabelsTree::registerRef);
 		}
@@ -445,7 +460,11 @@ bool LabelsTree::insertRows(int prow, QVector<Label*> const& labels, const QMode
 		for (QString const& ref : qAsConst(refs)) {
 
 			if (_labelsRefs.contains(ref)) {
-				return false; //can't insert labels with redundant references.
+                Label* alt = findLabelByRef(ref);
+                if (alt != nullptr) {
+                    return false; //can't insert labels with redundant references.
+                }
+                //else the ref has been added by setref, but the label has yet to be inserted...
 			}
 		}
 
@@ -460,7 +479,10 @@ bool LabelsTree::insertRows(int prow, QVector<Label*> const& labels, const QMode
 		_labels.insert(row, count, nullptr);
 
 		for (int i = row; i < row + count; i++) {
-			_labels[i] = labels[i-row];
+            _labels[i] = labels[i-row];
+
+            QString ref = _labels[i]->getRef();
+            _labelsRefs.insert(ref);
 
 			connect(_labels[i], &Label::refChanged, this, &LabelsTree::exchangeRef);
 			connect(_labels[i], &Label::gettedRef, this, &LabelsTree::registerRef);
@@ -528,10 +550,12 @@ bool LabelsTree::removeRows(int row, int count, const QModelIndex &parent) {
 	removeRefs(removedRefs);
 
 	endRemoveRows();
+    _removeIndicator.clear();
 
 	return true;
 
 }
+
 
 bool LabelsTree::makeRefUniq(QString & ref) const {
 
@@ -727,6 +751,32 @@ Label* LabelsTree::findLabelByRef(QString const& ref, Label *parentLabel) {
 	return nullptr;
 
 }
+Label* LabelsTree::findRootLabelByRef(QString const& ref, bool includeAutoLabels) {
+
+    for (Label* label : _labels) {
+        if (label == nullptr) {
+            continue;
+        }
+        if (label->getRef() == ref) {
+            return label;
+        }
+    }
+
+    if (!includeAutoLabels) {
+        return nullptr;
+    }
+
+    for (Label* label : _auto_labels) {
+        if (label == nullptr) {
+            continue;
+        }
+        if (label->getRef() == ref) {
+            return label;
+        }
+    }
+
+    return nullptr;
+}
 
 EditableItemManager *LabelsTree::parentManager() const
 {
@@ -774,6 +824,233 @@ QStringList LabelsTree::activeLabelFilter() const {
 	}
 
 	return QStringList::fromVector(_activeLabel->itemsRefs());
+}
+
+void LabelsTree::addLabelToPropertySet(DataModelInterface::PropertySet* propSet, Label* label) {
+
+    if (label == nullptr) {
+        return;
+    }
+
+    std::string ref = label->getRef().toStdString();
+
+    if (propSet->contains(ref)) {
+        return;
+    }
+
+    DataModelInterface::PropertySet* labelSet = new DataModelInterface::PropertySet();
+
+    DataModelInterface::Property<std::string>* name_prop = new DataModelInterface::Property<std::string>(labelSet);
+
+    std::string name_val = label->objectName().toStdString();
+    name_prop->setData(name_val);
+
+    name_prop->connect<std::string>([label] (std::string const& data) {
+        label->setObjectName(QString::fromStdString(data));
+    });
+
+    label->connect(label, &QObject::objectNameChanged, label, [label, name_prop] (QString const& name) {
+        name_prop->set(name.toStdString());
+    });
+
+    labelSet->addBlock("name", name_prop);
+
+    DataModelInterface::Property<std::string>* itemsref_prop = new DataModelInterface::Property<std::string>(labelSet);
+
+    QStringList itemsRefs = label->itemsRefs().toList();
+
+    std::string itemrefs_val = itemsRefs.join(";").toStdString();
+    itemsref_prop->setData(itemrefs_val);
+
+    itemsref_prop->connect<std::string>([label] (std::string const& data) {
+        label->setObjectName(QString::fromStdString(data));
+    });
+
+    label->connect(label, &Label::itemsRefsChanged, label, [label, itemsref_prop] () {
+        QStringList itemsRefs = label->itemsRefs().toList();
+
+        std::string itemrefs_val = itemsRefs.join(";").toStdString();
+        itemsref_prop->setData(itemrefs_val);
+    });
+
+    labelSet->addBlock("itemsrefs", itemsref_prop);
+
+
+    DataModelInterface::PropertySet* childSet = new DataModelInterface::PropertySet(labelSet);
+
+    labelSet->addBlock("childrens", childSet);
+
+    QVector<Label*> const& sublabels = label->subLabels();
+
+    for (Label* label : sublabels) {
+        addLabelToPropertySet(childSet, label);
+    }
+
+    connect(label, &Label::subLabelAdded, label, [label, childSet] (QString const& ref) {
+        Label* subLabel = label->subLabelByRef(ref);
+
+        if (subLabel == nullptr) {
+            return;
+        }
+
+        addLabelToPropertySet(childSet, subLabel);
+    });
+
+    connect(label, &Label::subLabelAboutToBeRemoved, label, [label, childSet] (QString const& ref) {
+
+        childSet->clearBlock(ref.toStdString());
+    });
+
+    childSet->connectPropertyClearWatcher([label, childSet] (DataModelInterface::PropertySet::Url const& url,
+                                                           DataModelInterface::DataStructureBlock const* block) {
+
+        if (url.size() != 1) {
+            return;
+        }
+
+        QString ref = QString::fromStdString(url[0]);
+
+        Label* subLabel = label->subLabelByRef(ref);
+
+        if (subLabel == nullptr) {
+            return;
+        }
+
+        label->removeChild(subLabel);
+
+    });
+
+    childSet->setSubSetConstructorHook([label, childSet] (std::string const& key, std::string const& typeInfos) -> DataModelInterface::PropertySet* {
+
+        QString qkey = QString::fromStdString(key);
+        Label* subLabel = label->subLabelByRef(qkey);
+
+        if (subLabel == nullptr) {
+            subLabel = new Label(label);
+            subLabel->setRef(qkey);
+            subLabel->setObjectName("");
+            label->insertSubLabels(label->nSubLabels(), {subLabel});
+        }
+
+        addLabelToPropertySet(childSet, subLabel); //in doubt, worst case it does nothing
+        DataModelInterface::DataStructureBlock* block = childSet->block(key);
+        if (block != nullptr) {
+            if (block->dataStructureKind() == DataModelInterface::DataStructureBlock::Set) {
+                DataModelInterface::PropertySet* propSet = static_cast<DataModelInterface::PropertySet*>(block);
+                return propSet;
+            }
+        }
+
+        return nullptr;
+
+    });
+
+    propSet->addBlock(ref, labelSet);
+
+}
+
+DataModelInterface::PropertySet* LabelsTree::getPropertySet() {
+
+    if (_propertySet == nullptr) {
+        _propertySet = new DataModelInterface::PropertySet();
+
+        for (Label* label : _labels) {
+            addLabelToPropertySet(_propertySet, label);
+        }
+
+        connect(this, &QAbstractItemModel::rowsInserted, this, [this] (const QModelIndex &parent, int first, int last) {
+
+            if (parent != QModelIndex()) {
+                return;
+            }
+
+            for (int i = first; i <= last; i++) {
+                Label* subLabel = _labels[i];
+
+                if (subLabel == nullptr) {
+                    continue;
+                }
+
+                addLabelToPropertySet(_propertySet, subLabel);
+            }
+        });
+
+        connect(this, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this] (const QModelIndex &parent, int first, int last) {
+
+            if (parent != QModelIndex()) {
+                return;
+            }
+
+            for (int i = first; i <= last; i++) {
+
+                if (_labels[i] == nullptr) {
+                    continue;
+                }
+
+                QString ref = _labels[i]->getRef();
+                _removeIndicator.insert(ref);
+                _propertySet->clearBlock(ref.toStdString());
+                _removeIndicator.remove(ref);
+            }
+        });
+
+        _propertySet->connectPropertyClearWatcher([this] (DataModelInterface::PropertySet::Url const& url,
+                                                         DataModelInterface::DataStructureBlock const* block) {
+
+            if (url.size() != 1) {
+                return;
+            }
+
+            QString ref = QString::fromStdString(url[0]);
+
+            if (_removeIndicator.contains(ref)) {
+                return; //the label is already being removed from the tree.
+            }
+
+            Label* subLabel = findRootLabelByRef(ref);
+
+            if (subLabel == nullptr) {
+                return;
+            }
+
+            int row = _labels.indexOf(subLabel);
+
+            if (row < 0 or row >= _labels.size()) {
+                return;
+            }
+
+            removeRows(row, 1);
+
+        });
+
+        _propertySet->setSubSetConstructorHook([this] (std::string const& key, std::string const& typeInfos) -> DataModelInterface::PropertySet* {
+
+            QString qkey = QString::fromStdString(key);
+            Label* subLabel = findRootLabelByRef(qkey);
+
+            if (subLabel == nullptr) {
+                subLabel = new Label(this);
+                subLabel->setRef(qkey);
+                subLabel->setObjectName("");
+
+                insertRows(_labels.size(), {subLabel});
+            }
+
+            addLabelToPropertySet(_propertySet, subLabel); //in doubt, worst case it does nothing
+            DataModelInterface::DataStructureBlock* block = _propertySet->block(key);
+            if (block != nullptr) {
+                if (block->dataStructureKind() == DataModelInterface::DataStructureBlock::Set) {
+                    DataModelInterface::PropertySet* propSet = static_cast<DataModelInterface::PropertySet*>(block);
+                    return propSet;
+                }
+            }
+
+            return nullptr;
+
+        });
+    }
+
+    return _propertySet;
 }
 
 } // namespace Aline

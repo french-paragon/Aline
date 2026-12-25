@@ -64,7 +64,7 @@ void Label::setRef(QString ref) {
 
 	QString sref = Aline::StringUtils::simplifyRef(ref);
 
-	if (!_treeParent->makeRefUniq(sref)) {
+    if (_treeParent != nullptr and !_treeParent->makeRefUniq(sref)) {
 		return;
 	}
 
@@ -77,7 +77,7 @@ void Label::setRef(QString ref) {
 		} else {
 			_hasBeenRefed = true;
 			Q_EMIT gettedRef(_ref);
-		}
+        }
 	}
 }
 void Label::setParentLabel(Label* parent) {
@@ -104,7 +104,15 @@ void Label::removeChild(Label* child) {
 
 	int index = _childrens.indexOf(child);
 
+    QString ref = _childrens[index]->getRef();
+
+    if (_deletedChildren.contains(ref)) {
+        return;
+    }
+
 	if (index >= 0) {
+        _deletedChildren.push_back(ref);
+        Q_EMIT subLabelAboutToBeRemoved(ref);
 		_childrens.removeAt(index);
 	}
 
@@ -115,10 +123,18 @@ bool Label::hasChild(Label* child) const {
 
 bool Label::insertNewLabels(int row, int count) {
 
-	_childrens.insert(row, count, nullptr);
+    _childrens.insert(row, count, nullptr);
 
-	for (int i = row; i < row + count; i++) {
-		_childrens[i] = new Label(this);
+    for (int i = row; i < row + count; i++) {
+        QString ref = "l";
+
+        _childrens[i] = new Label(this);
+        _childrens[i]->setRef(ref);
+        ref = _childrens[i]->getRef();
+
+        _treeParent->_labelsRefs.insert(ref);
+
+        Q_EMIT subLabelAdded(ref);
 	}
 
 	return true;
@@ -127,12 +143,22 @@ bool Label::insertNewLabels(int row, int count) {
 
 bool Label::insertSubLabels(int row, QVector<Label*> const& labels) {
 
-	int count = labels.size();
+    int count = labels.size();
 
-	_childrens.insert(row, count, nullptr);
+    _childrens.insert(row, count, nullptr);
 
 	for (int i = row; i < row + count; i++) {
+
+        QString refBase = labels[i-row]->getRef();
+
 		_childrens[i] = labels[i-row];
+        _childrens[i]->setRef(refBase);
+
+        QString ref = _childrens[i]->getRef();
+
+        _treeParent->_labelsRefs.insert(ref);
+
+        Q_EMIT subLabelAdded(ref);
 	}
 
 	return true;
@@ -141,12 +167,14 @@ bool Label::insertSubLabels(int row, QVector<Label*> const& labels) {
 
 bool Label::removeLabels(int row, int count) {
 
-	for (int i = row; i < row + count; i++) {
-		_childrens[i]->deleteLater();
+    for (int i = row; i < row + count; i++) {
+        _deletedChildren.push_back(_childrens[i]->getRef()); //needed for the data model
+        Q_EMIT subLabelAboutToBeRemoved(_childrens[i]->getRef());
+        _childrens[i]->deleteLater();
 	}
 
 	_childrens.remove(row, count);
-
+    _deletedChildren.clear();
 	return true;
 }
 
@@ -189,6 +217,7 @@ bool Label::markItem(Aline::EditableItem* item) {
 
 	if (ok) {
 		Q_EMIT itemRefAdded(item->getFullRefUrl());
+        Q_EMIT itemsRefsChanged();
 	}
 
 	return ok;
@@ -230,6 +259,7 @@ bool Label::unmarkItem(Aline::EditableItem* item) {
 
 	if (ok) {
 		Q_EMIT itemRefRemoved(item->getFullRefUrl());
+        Q_EMIT itemsRefsChanged();
 	}
 
 	return ok;
@@ -247,6 +277,7 @@ bool Label::markItem(QString const& itemRef) {
 	}
 
 	_itemsRefs.push_back(itemRef);
+    Q_EMIT itemsRefsChanged();
 
 	return ok;
 
@@ -267,8 +298,33 @@ bool Label::unmarkItem(QString const& itemRef) {
 	}
 
 	_itemsRefs.removeAt(index);
+    Q_EMIT itemsRefsChanged();
 
 	return ok;
+
+}
+void Label::setMarkedItems(QStringList const& refs) {
+
+    bool hasMismatch = false;
+
+    for (QString const& ref : refs) {
+        if (!_itemsRefs.contains(ref)) {
+            hasMismatch = true;
+            break;
+        }
+    }
+
+    for (QString const& ref : _itemsRefs) {
+        if (!ref.contains(ref)) {
+            hasMismatch = true;
+            break;
+        }
+    }
+
+    if (hasMismatch) {
+        _itemsRefs = refs.toVector();
+        Q_EMIT itemsRefsChanged();
+    }
 
 }
 
@@ -287,6 +343,17 @@ Label* Label::parentLabel() const{
 
 LabelsTree* Label::parentTree() const {
 	return _treeParent;
+}
+Label* Label::subLabelByRef(QString const& ref) const {
+    for (Label* label : _childrens) {
+        if (label == nullptr) {
+            continue;
+        }
+        if (label->getRef() == ref) {
+            return label;
+        }
+    }
+    return nullptr;
 }
 
 bool Label::hasBeenRefed() const
