@@ -369,9 +369,15 @@ bool MainWindow::addEditor(Editor* editor) {
 		}
 	}
 
-	ui->tabWidget->addTab(editor, editor->title());
+	// Keep tabs text-only when the editor inherits a window or application icon.
+	const QIcon initialIcon = editor->testAttribute(Qt::WA_SetWindowIcon) ? editor->windowIcon() : QIcon();
+	ui->tabWidget->addTab(editor, initialIcon, editor->title());
 
 	connect(editor, &Editor::titleChanged, this, &MainWindow::updateTitle);
+	connect(editor, &Editor::windowIconChanged, ui->tabWidget,
+			[tabs = ui->tabWidget, editor](QIcon const& icon) {
+		tabs->setTabIcon(tabs->indexOf(editor), icon);
+	});
 
 	switchToEditor(editor);
 	return true;
@@ -386,6 +392,7 @@ void MainWindow::closeEditor(int index) {
 
 	if (editor) {
 		disconnect(editor, &Editor::titleChanged, this, &MainWindow::updateTitle);
+		disconnect(editor, &Editor::windowIconChanged, ui->tabWidget, nullptr);
 	}
 
     Q_EMIT editorAboutToBeRemoved(editor);
@@ -397,6 +404,7 @@ void MainWindow::closeEditor(int index) {
 void MainWindow::closeEditor(Editor* editor) {
 
 	disconnect(editor, &Editor::titleChanged, this, &MainWindow::updateTitle);
+	disconnect(editor, &Editor::windowIconChanged, ui->tabWidget, nullptr);
 
 	Q_EMIT editorAboutToBeRemoved(editor);
 

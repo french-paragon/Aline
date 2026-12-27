@@ -110,6 +110,8 @@ public:
 	 * \brief addEditor add an editor to the window
 	 * \param editor the editor to add.
 	 * \return true if inserted, or false if a similar editor already exist
+	 *
+	 * Use Editor::setWindowIcon() to set, change or clear the editor's tab icon.
 	 */
 	bool addEditor(Editor* editor);
 

@@ -1,5 +1,6 @@
 add_subdirectory(test_indexrebasedproxymodel)
 add_subdirectory(test_editableitemlifecycle)
+add_subdirectory(test_editoricons)
 add_subdirectory(test_stringutils)
 add_subdirectory(test_jsonutils)
 add_subdirectory(test_data_transfert)
