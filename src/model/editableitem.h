@@ -361,6 +361,8 @@ Q_SIGNALS:
 
 	void parentChanged(QString newRef);
 
+    void loadingStateChanged(bool hasBeenLoadedFromDisk);
+
 	void visibleStateChanged(QString ref);
 
 	void refSwap(QString oldRef, QString newRef);

@@ -1643,7 +1643,11 @@ bool EditableItem::hasBeenLoadedFromDisk() const
 	return _hasBeenLoadedFromDisk;
 }
 void EditableItem::setupLoadingMode(bool loading) {
+    if (!loading == _hasBeenLoadedFromDisk) {
+        return;
+    }
 	_hasBeenLoadedFromDisk = !loading;
+    Q_EMIT loadingStateChanged(_hasBeenLoadedFromDisk);
 }
 
 bool EditableItem::changeDetectionIsBlocked() const
