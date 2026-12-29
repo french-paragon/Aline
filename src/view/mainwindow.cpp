@@ -467,7 +467,10 @@ void MainWindow::editItem(QString const& itemUrl) {
 	}
 
 	if (editor != nullptr) {
-		addEditor(editor);
+        bool added = addEditor(editor);
+        if (!added) {
+            editor->deleteLater();
+        }
 	}
 
 }
