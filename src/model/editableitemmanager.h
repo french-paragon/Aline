@@ -23,6 +23,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "../aline_global.h"
 
+#include <QMutex>
+
 namespace Aline {
 
 class EditableItem;
@@ -119,6 +121,20 @@ public:
 	virtual QStringList mimeTypes() const;
 	virtual QMimeData* mimeData(const QModelIndexList &indexes) const;
 
+    /*!
+     * \brief loadItem try to load an item
+     * \param ref the reference of the item to load
+     * \return a pointer to the item, nullptr if the item could not be loaded.
+     *
+     * Note: this function return the cached item if it has already been loaded, calling the
+     * underlying loading function of the manager implementation only if the item is not yet loaded.
+     * In case multiple threads try to load the same item at once, a safeguard is set, and only one thread
+     * will load the object and the others will wait before returning the item.
+     *
+     * Note: it is the responsibility of developers down the line to avoid calling this function recursively
+     * with the same item ref when loading an item, as it will block the current thread or cause undefined
+     * behavior.
+     */
 	EditableItem* loadItem(QString const& ref);
 	QStringList loadedItems(QString const& type = "") const;
 	QStringList loadedItemsTypes() const;
@@ -295,6 +311,9 @@ protected:
 	EditorFactoryManager* _editorManager;
 
 	QString _refUrlSeparator;
+
+    QMutex _itemGuardAccessMutex;
+    QMap<QString, QMutex*> _itemsAccessMutexes;
 };
 
 } // namespace Aline

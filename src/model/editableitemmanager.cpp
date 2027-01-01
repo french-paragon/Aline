@@ -63,6 +63,9 @@ EditableItemManager::~EditableItemManager() {
 		delete leaf;
 	}
 
+    for (QMutex* mutex : _itemsAccessMutexes) {
+        delete mutex;
+    }
 }
 
 QAbstractItemModel* EditableItemManager::itemListToStandardModel(QStringList const& objRefs,
@@ -351,25 +354,44 @@ EditableItem* EditableItemManager::loadItem(QString const& ref) {
 		return nullptr;
 	}
 
-	if (isItemLoaded(ref)) {
-		return _loadedItems.value(ref)._item;
-	}
+    QMutex* itemMutex;
 
-	EditableItem* item = effectivelyLoadItem(ref);
+    _itemGuardAccessMutex.lock();
 
-    if (item == nullptr) {
-        return nullptr;
+    if (!_itemsAccessMutexes.contains(ref)) {
+        _itemsAccessMutexes[ref] = new QMutex();
     }
 
-	item->_hasBeenLoadedFromDisk = true;
+    itemMutex = _itemsAccessMutexes[ref];
 
-	treeStruct* node = _treeIndex.value(ref, nullptr);
+    _itemGuardAccessMutex.unlock();
 
-	if (node == nullptr) {
-		insertItem(item);
-	} else {
-		_loadedItems.insert(item->getRef(), {node, item});
-	}
+    EditableItem* item = nullptr;
+
+    do {
+        QMutexLocker locker(itemMutex);
+
+        if (isItemLoaded(ref)) {
+            return _loadedItems.value(ref)._item;
+        }
+
+        item = effectivelyLoadItem(ref);
+
+        if (item == nullptr) {
+            return nullptr;
+        }
+
+        item->_hasBeenLoadedFromDisk = true;
+
+        treeStruct* node = _treeIndex.value(ref, nullptr);
+
+        if (node == nullptr) {
+            insertItem(item);
+        } else {
+            _loadedItems.insert(item->getRef(), {node, item});
+        }
+
+    } while (false);
 
 	connect(item, &EditableItem::unsavedStateChanged, this, &EditableItemManager::checkUnsavedChangesTrigger);
 
