@@ -69,15 +69,15 @@ public Q_SLOTS:
 
 protected:
 
-		QMap<QString, std::function<EditableItemManager*(QObject*)> > _simpleFuncs;
-		QMap<QString, std::function<EditableItemManager*(QObject*, MainWindow*)> > _guiAwareFuncs;
-		QMap<QString, std::function<EditableItemManager*(QObject*, QString)> > _stringSourceFuncs;
+    QMap<QString, QList<std::function<EditableItemManager*(QObject*)> >> _simpleFuncs;
+    QMap<QString, QList<std::function<EditableItemManager*(QObject*, MainWindow*)> >> _guiAwareFuncs;
+    QMap<QString, QList<std::function<EditableItemManager*(QObject*, QString)> >> _stringSourceFuncs;
 
-		QMap<QString, funcDescr> _simpleFuncsDescriptions;
-		QMap<QString, funcDescr> _guiAwareFuncsDescriptions;
-		QMap<QString, funcDescr> _stringSourceFuncsDescriptions;
+    QMap<QString, QList<funcDescr>> _simpleFuncsDescriptions;
+    QMap<QString, QList<funcDescr>> _guiAwareFuncsDescriptions;
+    QMap<QString, QList<funcDescr>> _stringSourceFuncsDescriptions;
 
-		funcDescr _noFunctionDescr;
+    funcDescr _noFunctionDescr;
 
 };
 

@@ -34,7 +34,17 @@ EditableItemManager* EditableItemManagerFactory::createManagerWithRegistredFunct
 		return nullptr;
 	}
 
-	return _simpleFuncs[fName](parent);
+    auto& list = _simpleFuncs[fName];
+
+    for (auto& func : list) {
+        EditableItemManager* manager = func(parent);
+
+        if (manager != nullptr) {
+            return manager;
+        }
+    }
+
+    return nullptr;
 
 }
 EditableItemManager* EditableItemManagerFactory::createManagerWithRegistredFunctionAndGuiContext(QString const& fName, MainWindow* win, QObject* parent, bool fallBackToUnaware) const {
@@ -43,8 +53,17 @@ EditableItemManager* EditableItemManagerFactory::createManagerWithRegistredFunct
 
 		if (fallBackToUnaware) {
 
-			if (_simpleFuncs.contains(fName)) {
-				return _simpleFuncs[fName](parent);
+            if (_simpleFuncs.contains(fName)) {
+
+                auto& list = _simpleFuncs[fName];
+
+                for (auto& func : list) {
+                    EditableItemManager* manager = func(parent);
+
+                    if (manager != nullptr) {
+                        return manager;
+                    }
+                }
 			}
 
 		}
@@ -53,7 +72,17 @@ EditableItemManager* EditableItemManagerFactory::createManagerWithRegistredFunct
 
 	}
 
-	return _guiAwareFuncs[fName](parent, win);
+    auto& list = _guiAwareFuncs[fName];
+
+    for (auto& func : list) {
+        EditableItemManager* manager = func(parent, win);
+
+        if (manager != nullptr) {
+            return manager;
+        }
+    }
+
+    return nullptr;
 
 }
 
@@ -63,14 +92,24 @@ EditableItemManager* EditableItemManagerFactory::createManagerWithRegistredFunct
 		return nullptr;
 	}
 
-	return _stringSourceFuncs[fName](parent, source);
+    auto& list = _stringSourceFuncs[fName];
+
+    for (auto& func : list) {
+        EditableItemManager* manager = func(parent, source);
+
+        if (manager != nullptr) {
+            return manager;
+        }
+    }
+
+    return nullptr;
 
 }
 
 EditableItemManagerFactory::funcDescr EditableItemManagerFactory::getSimpleFuncDescr(QString const& fName) const {
 
 	if (_simpleFuncsDescriptions.contains(fName)) {
-		return _simpleFuncsDescriptions[fName];
+        return _simpleFuncsDescriptions[fName].first();
 	}
 
 	return _noFunctionDescr;
@@ -80,7 +119,7 @@ EditableItemManagerFactory::funcDescr EditableItemManagerFactory::getSimpleFuncD
 EditableItemManagerFactory::funcDescr EditableItemManagerFactory::getGuiAwareFuncDescr(QString const& fName) const {
 
 	if (_guiAwareFuncsDescriptions.contains(fName)) {
-		return _guiAwareFuncsDescriptions[fName];
+        return _guiAwareFuncsDescriptions[fName].first();
 	}
 
 	return _noFunctionDescr;
@@ -89,7 +128,7 @@ EditableItemManagerFactory::funcDescr EditableItemManagerFactory::getGuiAwareFun
 EditableItemManagerFactory::funcDescr EditableItemManagerFactory::getStringSourceFuncDescr(QString const& fName) const {
 
 	if (_stringSourceFuncsDescriptions.contains(fName)) {
-		return _stringSourceFuncsDescriptions[fName];
+        return _stringSourceFuncsDescriptions[fName].first();
 	}
 
 	return _noFunctionDescr;
@@ -97,34 +136,37 @@ EditableItemManagerFactory::funcDescr EditableItemManagerFactory::getStringSourc
 
 void EditableItemManagerFactory::registerSimpleFunction(QString const& fName, funcDescr const& descr, std::function<EditableItemManager*(QObject*)> const& func) {
 
-	if (_simpleFuncs.contains(fName)) {
-		return;
-	}
+    if (!_simpleFuncs.contains(fName)) {
+        _simpleFuncs[fName] = QList<std::function<EditableItemManager*(QObject*)>>();
+        _simpleFuncsDescriptions[fName] = QList<funcDescr>();
+    }
 
-	_simpleFuncs.insert(fName, func);
-	_simpleFuncsDescriptions.insert(fName, descr);
+    _simpleFuncs[fName].push_front(func);
+    _simpleFuncsDescriptions[fName].push_front(descr);
 
 }
 
 void EditableItemManagerFactory::registerGuiAwareFunction(QString const& fName, funcDescr const& descr, std::function<EditableItemManager*(QObject*, MainWindow*)> const& func) {
 
-	if (_guiAwareFuncs.contains(fName)) {
-		return;
-	}
+    if (!_guiAwareFuncs.contains(fName)) {
+        _guiAwareFuncs[fName] = QList<std::function<EditableItemManager*(QObject*, MainWindow*)>>();
+        _guiAwareFuncsDescriptions[fName] = QList<funcDescr>();
+    }
 
-	_guiAwareFuncs.insert(fName, func);
-	_guiAwareFuncsDescriptions.insert(fName, descr);
+    _guiAwareFuncs[fName].push_front(func);
+    _guiAwareFuncsDescriptions[fName].push_front(descr);
 
 }
 
 void EditableItemManagerFactory::registerStringSourceFunction(QString const& fName, funcDescr const& descr, std::function<EditableItemManager*(QObject*, QString)> const& func) {
 
-	if (_stringSourceFuncs.contains(fName)) {
-		return;
-	}
+    if (!_stringSourceFuncs.contains(fName)) {
+        _stringSourceFuncs[fName] = QList<std::function<EditableItemManager*(QObject*, QString)>>();
+        _stringSourceFuncsDescriptions[fName] = QList<funcDescr>();
+    }
 
-	_stringSourceFuncs.insert(fName, func);
-	_stringSourceFuncsDescriptions.insert(fName, descr);
+    _stringSourceFuncs[fName].push_front(func);
+    _stringSourceFuncsDescriptions[fName].push_front(descr);
 
 }
 
