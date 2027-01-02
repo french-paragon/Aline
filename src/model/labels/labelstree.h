@@ -3,7 +3,7 @@
 
 /*This file is part of the project Aline
 
-Copyright (C) 2022 Paragon <french.paragon@gmail.com>
+Copyright (C) 2022-2027 Paragon <french.paragon@gmail.com>
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU Lesser General Public
@@ -48,6 +48,7 @@ public:
 	static const char* LabelRefMimeType;
 
 	explicit LabelsTree(EditableItemManager *parent = nullptr);
+    ~LabelsTree();
 
 	virtual QModelIndex index(int row, int column, const QModelIndex &parent = QModelIndex()) const;
 	virtual QModelIndex parent(const QModelIndex &index) const;

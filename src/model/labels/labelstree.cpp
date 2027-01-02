@@ -1,6 +1,6 @@
 /*This file is part of the project Aline
 
-Copyright (C) 2022 Paragon <french.paragon@gmail.com>
+Copyright (C) 2022-2027 Paragon <french.paragon@gmail.com>
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU Lesser General Public
@@ -52,6 +52,11 @@ LabelsTree::LabelsTree(EditableItemManager *parent) :
 		}
 	}
 
+}
+LabelsTree::~LabelsTree() {
+    if (_propertySet != nullptr) {
+        delete _propertySet;
+    }
 }
 
 QModelIndex LabelsTree::index(int row, int column, const QModelIndex &parent) const {
